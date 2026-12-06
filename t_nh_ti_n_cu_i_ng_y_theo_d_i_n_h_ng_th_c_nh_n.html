@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tính Tiền Cuối Ngày — Theo Dõi Đơn Hàng & Thực Nhận</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      background-color: #f1f5f9;
+      color: #475569;
+    }
+    .tab-inactive:hover {
+      background-color: #e2e8f0;
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Tính Tiền Cuối Ngày</h1>
+          <p class="text-xs text-slate-500 truncate">Đếm đơn • Xăng xe • Đóng đài • Lặt vặt</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <input
+          type="date"
+          id="shift-date"
+          aria-label="Ngày làm việc"
+          class="text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200/70 text-slate-700 rounded-lg px-2.5 py-1.5 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <button
+          type="button"
+          id="btn-open-reset"
+          title="Đặt lại về 0"
+          class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 transition"
+        >
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Đặt lại</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+    <!-- Hero Summary Card -->
+    <section class="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white p-5 sm:p-6 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 bg-emerald-500/15 border border-emerald-400/20 px-2.5 py-1 rounded-full mb-2">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Tổng thực nhận cuối ngày</span>
+          </div>
+          <div id="net-income-display" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+            0 đ
+          </div>
+          <p id="net-per-order-hint" class="text-xs sm:text-sm text-slate-300 mt-1">
+            Chưa có đơn hàng nào
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            id="btn-copy-summary"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium border border-white/15 transition"
+          >
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>Sao chép</span>
+          </button>
+          <button
+            type="button"
+            id="btn-save-day"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold shadow-sm transition"
+          >
+            <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+            <span>Lưu chốt ngày</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Breakdown Pills -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 pt-4 border-t border-white/10">
+        <div class="rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs text-slate-300 truncate">Tổng thu nhập</p>
+            <p id="gross-income-display" class="text-base sm:text-lg font-bold text-emerald-300 truncate">0 đ</p>
+          </div>
+          <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+          </span>
+        </div>
+
+        <div class="rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs text-slate-300 truncate">Tiền xăng xe</p>
+            <p id="fuel-total-display" class="text-base sm:text-lg font-bold text-amber-300 truncate">0 đ</p>
+          </div>
+          <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+            <i data-lucide="fuel" class="w-4 h-4"></i>
+          </span>
+        </div>
+
+        <div class="rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs text-slate-300 truncate">Đóng đài cuối tuần</p>
+            <p id="weekend-fee-display" class="text-base sm:text-lg font-bold text-violet-300 truncate">0 đ</p>
+          </div>
+          <span class="w-8 h-8 rounded-lg bg-violet-500/20 text-violet-300 flex items-center justify-center shrink-0">
+            <i data-lucide="radio" class="w-4 h-4"></i>
+          </span>
+        </div>
+
+        <div class="rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs text-slate-300 truncate">Chi phí lặt vặt</p>
+            <p id="misc-total-display" class="text-base sm:text-lg font-bold text-rose-300 truncate">0 đ</p>
+          </div>
+          <span class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0">
+            <i data-lucide="receipt" class="w-4 h-4"></i>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left Column: Inputs (7 cols) -->
+      <div class="lg:col-span-7 space-y-5">
+        <!-- Card 1: Orders & Extras -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="package-check" class="w-4 h-4"></i>
+              </span>
+              <h2 class="text-base font-bold text-slate-900">1. Tiền đơn hàng & Thưởng</h2>
+            </div>
+            <span id="order-subtotal-badge" class="text-sm font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+              +0 đ
+            </span>
+          </div>
+
+          <!-- Rate per order -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label for="rate-per-order" class="text-sm font-medium text-slate-700">Giá mỗi đơn (đ)</label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-rate="10000" class="rate-chip text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">10k</button>
+                <button type="button" data-rate="12000" class="rate-chip text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">12k</button>
+                <button type="button" data-rate="15000" class="rate-chip text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">15k</button>
+                <button type="button" data-rate="20000" class="rate-chip text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">20k</button>
+                <button type="button" data-rate="25000" class="rate-chip text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">25k</button>
+                <button type="button" data-rate="30000" class="rate-chip text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">30k</button>
+              </div>
+            </div>
+            <input
+              type="number"
+              id="rate-per-order"
+              min="0"
+              step="1000"
+              value="10000"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <!-- Order Count Stepper + Add Button -->
+          <div class="space-y-2">
+            <label for="order-count" class="text-sm font-medium text-slate-700">Số đơn muốn thêm</label>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                id="btn-dec-order"
+                aria-label="Giảm 1 đơn"
+                class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xl flex items-center justify-center transition shrink-0"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                id="order-count"
+                min="1"
+                step="1"
+                value="1"
+                class="w-full h-11 text-center rounded-xl border border-slate-200 bg-white text-xl font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                id="btn-inc-order"
+                aria-label="Tăng 1 đơn"
+                class="w-11 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xl flex items-center justify-center transition shrink-0"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                id="btn-add-order-group"
+                class="h-11 px-4 sm:px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-sm font-bold shadow-sm flex items-center gap-1.5 shrink-0 transition"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Thêm</span>
+              </button>
+            </div>
+
+            <!-- Quick add directly into today's list -->
+            <div class="grid grid-cols-4 gap-2 pt-1">
+              <button type="button" data-add-order="1" class="quick-order-btn py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs sm:text-sm font-bold transition">+1 đơn</button>
+              <button type="button" data-add-order="5" class="quick-order-btn py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs sm:text-sm font-bold transition">+5 đơn</button>
+              <button type="button" data-add-order="10" class="quick-order-btn py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs sm:text-sm font-bold transition">+10 đơn</button>
+              <button type="button" id="btn-zero-order" class="py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs sm:text-sm font-semibold transition">Xóa đơn</button>
+            </div>
+          </div>
+
+          <!-- List of added order groups by price -->
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-slate-700">Danh sách đơn hôm nay</span>
+              <span id="order-groups-count-badge" class="text-xs font-bold text-slate-500">0 đơn</span>
+            </div>
+            <ul id="order-groups-list" class="space-y-2"></ul>
+          </div>
+
+          <!-- Extra income / Tips / Bonus -->
+          <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-slate-700">Thưởng / Tiền tip / Đơn giá khác</span>
+              <span id="extra-income-total" class="text-xs font-bold text-emerald-600">+0 đ</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick-extra="Tip khách|5000" class="quick-extra-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">+ Tip 5k</button>
+              <button type="button" data-quick-extra="Tip khách|10000" class="quick-extra-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">+ Tip 10k</button>
+              <button type="button" data-quick-extra="Thưởng ngày|20000" class="quick-extra-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">+ Thưởng 20k</button>
+              <button type="button" data-quick-extra="Đơn xa|25000" class="quick-extra-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition">+ Đơn xa 25k</button>
+            </div>
+
+            <ul id="extra-income-list" class="space-y-1.5"></ul>
+          </div>
+        </section>
+
+        <!-- Card 2: Fuel Calculator -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="fuel" class="w-4 h-4"></i>
+              </span>
+              <h2 class="text-base font-bold text-slate-900">2. Tính tiền xăng xe</h2>
+            </div>
+            <span id="fuel-card-badge" class="text-sm font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg">
+              −0 đ
+            </span>
+          </div>
+
+          <!-- Fuel Mode Switch -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100">
+            <button type="button" id="tab-fuel-direct" class="py-2 rounded-lg text-xs sm:text-sm font-semibold transition tab-active">
+              Nhập tiền đổ xăng
+            </button>
+            <button type="button" id="tab-fuel-km" class="py-2 rounded-lg text-xs sm:text-sm font-semibold transition tab-inactive">
+              Tính theo số km
+            </button>
+          </div>
+
+          <!-- Direct Fuel Mode -->
+          <div id="fuel-direct-panel" class="space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-fuel-direct="30000" class="fuel-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition">30k</button>
+              <button type="button" data-fuel-direct="50000" class="fuel-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition">50k</button>
+              <button type="button" data-fuel-direct="70000" class="fuel-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition">70k</button>
+              <button type="button" data-fuel-direct="80000" class="fuel-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition">80k</button>
+              <button type="button" data-fuel-direct="100000" class="fuel-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition">100k</button>
+              <button type="button" data-fuel-direct="120000" class="fuel-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition">120k</button>
+            </div>
+            <div>
+              <label for="fuel-direct-input" class="block text-xs font-medium text-slate-600 mb-1">Số tiền xăng trong ngày (đ)</label>
+              <input
+                type="number"
+                id="fuel-direct-input"
+                min="0"
+                step="1000"
+                value="0"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+
+          <!-- Distance-based Fuel Mode -->
+          <div id="fuel-km-panel" class="hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="fuel-km" class="block text-xs font-medium text-slate-600 mb-1">Quãng đường (km)</label>
+                <input
+                  type="number"
+                  id="fuel-km"
+                  min="0"
+                  step="1"
+                  value="60"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label for="fuel-efficiency" class="block text-xs font-medium text-slate-600 mb-1">Định mức (km / lít)</label>
+                <input
+                  type="number"
+                  id="fuel-efficiency"
+                  min="1"
+                  step="1"
+                  value="45"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label for="fuel-price" class="block text-xs font-medium text-slate-600 mb-1">Giá xăng (đ / lít)</label>
+                <input
+                  type="number"
+                  id="fuel-price"
+                  min="0"
+                  step="500"
+                  value="21000"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+            <div id="fuel-km-summary" class="text-xs text-amber-800 bg-amber-50 border border-amber-200/70 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+              <span>Ước tính tiêu hao: <strong>1.33 lít</strong></span>
+              <span class="font-bold">≈ 28.000 đ</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 3: Weekend Station Fee (Đóng đài cuối tuần) -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
+                <i data-lucide="radio" class="w-4 h-4"></i>
+              </span>
+              <h2 class="text-base font-bold text-slate-900">3. Đóng đài cuối tuần</h2>
+            </div>
+            <span id="weekend-fee-badge" class="text-sm font-bold text-violet-700 bg-violet-50 px-2.5 py-1 rounded-lg">
+              −0 đ
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <p class="text-sm font-semibold text-slate-800">Trừ phí đóng đài vào hôm nay</p>
+              <p class="text-xs text-slate-500">Bật vào cuối tuần khi đóng đài, tắt vào ngày thường</p>
+            </div>
+            <button
+              type="button"
+              id="btn-toggle-weekend-fee"
+              role="switch"
+              aria-checked="false"
+              aria-label="Bật hoặc tắt trừ phí đóng đài cuối tuần"
+              class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 transition-colors focus:outline-none focus:ring-2 focus:ring-violet-500"
+            >
+              <span id="weekend-fee-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition translate-x-0"></span>
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-weekend-fee="50000" class="weekend-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 transition">50k</button>
+              <button type="button" data-weekend-fee="100000" class="weekend-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 transition">100k</button>
+              <button type="button" data-weekend-fee="150000" class="weekend-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 transition">150k</button>
+              <button type="button" data-weekend-fee="200000" class="weekend-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 transition">200k</button>
+              <button type="button" data-weekend-fee="300000" class="weekend-chip text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-800 transition">300k</button>
+            </div>
+            <div>
+              <label for="weekend-fee-input" class="block text-xs font-medium text-slate-600 mb-1">Mức tiền đóng đài cuối tuần (đ)</label>
+              <input
+                type="number"
+                id="weekend-fee-input"
+                min="0"
+                step="5000"
+                value="100000"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 4: Miscellaneous Expenses -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+              </span>
+              <h2 class="text-base font-bold text-slate-900">4. Trừ chi phí lặt vặt</h2>
+            </div>
+            <span id="misc-card-badge" class="text-sm font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg">
+              −0 đ
+            </span>
+          </div>
+
+          <!-- Quick Misc Chips -->
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-quick-misc="Nước uống|10000" class="quick-misc-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 transition">+ Nước 10k</button>
+            <button type="button" data-quick-misc="Cà phê|15000" class="quick-misc-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 transition">+ Cà phê 15k</button>
+            <button type="button" data-quick-misc="Ăn trưa|35000" class="quick-misc-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 transition">+ Ăn trưa 35k</button>
+            <button type="button" data-quick-misc="Gửi xe|5000" class="quick-misc-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 transition">+ Gửi xe 5k</button>
+            <button type="button" data-quick-misc="Sửa xe / Vá lốp|20000" class="quick-misc-btn text-xs font-medium px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 transition">+ Vá xe 20k</button>
+          </div>
+
+          <!-- Add Misc Form -->
+          <form id="misc-form" class="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              id="misc-name"
+              placeholder="Khoản chi (VD: Cơm, trà đá, 4G...)"
+              class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+            />
+            <div class="flex gap-2">
+              <input
+                type="number"
+                id="misc-amount"
+                min="0"
+                step="1000"
+                placeholder="Số tiền (đ)"
+                class="w-full sm:w-32 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+              <button
+                type="submit"
+                class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shrink-0 transition"
+              >
+                Trừ
+              </button>
+            </div>
+          </form>
+
+          <!-- Misc List -->
+          <ul id="misc-list" class="space-y-2"></ul>
+        </section>
+      </div>
+
+      <!-- Right Column: Visuals & Saved History (5 cols) -->
+      <div class="lg:col-span-5 space-y-5">
+        <!-- Chart & Quick Ratios -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900">Cơ cấu thu chi hôm nay</h2>
+            <span id="margin-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+              Giữ lại 0%
+            </span>
+          </div>
+
+          <div class="relative h-56">
+            <canvas id="breakdown-chart"></canvas>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+            <div class="rounded-xl bg-slate-50 p-3">
+              <p class="text-xs text-slate-500">Thực nhận / đơn</p>
+              <p id="stat-net-per-order" class="text-sm sm:text-base font-bold text-slate-900 mt-0.5">0 đ</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3">
+              <p class="text-xs text-slate-500">Tổng chi phí</p>
+              <p id="stat-total-expense" class="text-sm sm:text-base font-bold text-rose-600 mt-0.5">0 đ</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Saved Daily History -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="calendar-days" class="w-4 h-4"></i>
+              </span>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Lịch sử chốt ngày</h2>
+                <p id="history-summary-line" class="text-xs text-slate-500">Chưa có ngày nào được lưu</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="btn-clear-history"
+              class="hidden text-xs font-medium text-slate-400 hover:text-rose-600 transition"
+            >
+              Xóa hết
+            </button>
+          </div>
+
+          <ul id="history-list" class="space-y-2 max-h-80 overflow-y-auto pr-0.5"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Đặt lại dữ liệu hôm nay?</h3>
+          <p class="text-sm text-slate-600 mt-1">
+            Số đơn, tiền thưởng, xăng xe và các khoản chi lặt vặt hiện tại sẽ được đưa về 0. Lịch sử đã lưu vẫn được giữ nguyên.
+          </p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="btn-cancel-reset" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+          Hủy
+        </button>
+        <button type="button" id="btn-confirm-reset" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">
+          Đặt lại về 0
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toast-text">Đã lưu</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY_STATE = 'shipper_calc_state_v4';
+      const STORAGE_KEY_HISTORY = 'shipper_calc_history_v1';
+
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      const defaultState = {
+        date: getTodayISO(),
+        ratePerOrder: 10000,
+        orderCount: 1,
+        orderGroups: [
+          { id: 'grp-init-1', rate: 10000, count: 15 }
+        ],
+        extras: [],
+        fuelMode: 'direct', // 'direct' | 'km'
+        fuelDirect: 0,
+        fuelKm: 60,
+        fuelEfficiency: 45,
+        fuelPrice: 21000,
+        weekendFeeEnabled: false,
+        weekendFeeAmount: 100000,
+        miscExpenses: [
+          { id: 'init-1', name: 'Nước uống', amount: 10000 }
+        ]
+      };
+
+      function loadFromStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed ?? fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function saveToStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (_) {
+          // Ignore storage quota or sandbox errors
+        }
+      }
+
+      let state = Object.assign({}, defaultState, loadFromStorage(STORAGE_KEY_STATE, {}));
+      if (!Array.isArray(state.orderGroups)) state.orderGroups = [];
+      if (!Array.isArray(state.extras)) state.extras = [];
+      if (!Array.isArray(state.miscExpenses)) state.miscExpenses = [];
+      if (!state.date) state.date = getTodayISO();
+
+      let history = loadFromStorage(STORAGE_KEY_HISTORY, []);
+      if (!Array.isArray(history)) history = [];
+
+      let chartInstance = null;
+      let toastTimer = null;
+
+      // DOM refs
+      const elDate = document.getElementById('shift-date');
+      const elRate = document.getElementById('rate-per-order');
+      const elOrderCount = document.getElementById('order-count');
+      const elOrderSubtotalBadge = document.getElementById('order-subtotal-badge');
+      const elOrderGroupsList = document.getElementById('order-groups-list');
+      const elOrderGroupsCountBadge = document.getElementById('order-groups-count-badge');
+      const elExtraTotal = document.getElementById('extra-income-total');
+      const elExtraList = document.getElementById('extra-income-list');
+
+      const elTabFuelDirect = document.getElementById('tab-fuel-direct');
+      const elTabFuelKm = document.getElementById('tab-fuel-km');
+      const elFuelDirectPanel = document.getElementById('fuel-direct-panel');
+      const elFuelKmPanel = document.getElementById('fuel-km-panel');
+      const elFuelDirectInput = document.getElementById('fuel-direct-input');
+      const elFuelKm = document.getElementById('fuel-km');
+      const elFuelEfficiency = document.getElementById('fuel-efficiency');
+      const elFuelPrice = document.getElementById('fuel-price');
+      const elFuelKmSummary = document.getElementById('fuel-km-summary');
+      const elFuelCardBadge = document.getElementById('fuel-card-badge');
+
+      const elWeekendFeeDisplay = document.getElementById('weekend-fee-display');
+      const elWeekendFeeBadge = document.getElementById('weekend-fee-badge');
+      const elBtnToggleWeekendFee = document.getElementById('btn-toggle-weekend-fee');
+      const elWeekendFeeKnob = document.getElementById('weekend-fee-knob');
+      const elWeekendFeeInput = document.getElementById('weekend-fee-input');
+
+      const elMiscForm = document.getElementById('misc-form');
+      const elMiscName = document.getElementById('misc-name');
+      const elMiscAmount = document.getElementById('misc-amount');
+      const elMiscList = document.getElementById('misc-list');
+      const elMiscCardBadge = document.getElementById('misc-card-badge');
+
+      const elNetDisplay = document.getElementById('net-income-display');
+      const elNetHint = document.getElementById('net-per-order-hint');
+      const elGrossDisplay = document.getElementById('gross-income-display');
+      const elFuelTotalDisplay = document.getElementById('fuel-total-display');
+      const elMiscTotalDisplay = document.getElementById('misc-total-display');
+      const elMarginBadge = document.getElementById('margin-badge');
+      const elStatNetPerOrder = document.getElementById('stat-net-per-order');
+      const elStatTotalExpense = document.getElementById('stat-total-expense');
+
+      const elHistoryList = document.getElementById('history-list');
+      const elHistorySummaryLine = document.getElementById('history-summary-line');
+      const elBtnClearHistory = document.getElementById('btn-clear-history');
+
+      const elResetModal = document.getElementById('reset-modal');
+      const elToast = document.getElementById('toast');
+      const elToastText = document.getElementById('toast-text');
+
+      function safeNum(val) {
+        const n = Number(val);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      }
+
+      function formatVND(amount) {
+        const rounded = Math.round(Number(amount) || 0);
+        return rounded.toLocaleString('vi-VN') + ' đ';
+      }
+
+      function formatDateVN(isoDate) {
+        if (!isoDate || !isoDate.includes('-')) return isoDate || '';
+        const parts = isoDate.split('-');
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function escapeHTML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        elToastText.textContent = msg;
+        elToast.classList.remove('hidden');
+        elToast.classList.remove('toast-enter');
+        void elToast.offsetWidth;
+        elToast.classList.add('toast-enter');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          elToast.classList.add('hidden');
+        }, 2400);
+      }
+
+      function computeTotals() {
+        const rate = safeNum(state.ratePerOrder);
+        const orders = state.orderGroups.reduce((sum, g) => sum + Math.floor(safeNum(g.count)), 0);
+        const orderIncome = state.orderGroups.reduce((sum, g) => sum + safeNum(g.rate) * Math.floor(safeNum(g.count)), 0);
+        const extraIncome = state.extras.reduce((sum, item) => sum + safeNum(item.amount), 0);
+        const grossIncome = orderIncome + extraIncome;
+
+        let fuelCost = 0;
+        let liters = 0;
+        if (state.fuelMode === 'km') {
+          const km = safeNum(state.fuelKm);
+          const eff = Math.max(1, safeNum(state.fuelEfficiency));
+          const price = safeNum(state.fuelPrice);
+          liters = km / eff;
+          fuelCost = Math.round((liters * price) / 500) * 500;
+        } else {
+          fuelCost = safeNum(state.fuelDirect);
+        }
+
+        const weekendFee = state.weekendFeeEnabled ? safeNum(state.weekendFeeAmount) : 0;
+        const miscTotal = state.miscExpenses.reduce((sum, item) => sum + safeNum(item.amount), 0);
+        const totalExpense = fuelCost + weekendFee + miscTotal;
+        const netIncome = grossIncome - totalExpense;
+        const netPerOrder = orders > 0 ? Math.round(netIncome / orders) : 0;
+        const keepPct = grossIncome > 0 ? Math.round((netIncome / grossIncome) * 100) : 0;
+
+        return {
+          rate,
+          orders,
+          orderIncome,
+          extraIncome,
+          grossIncome,
+          fuelCost,
+          liters,
+          weekendFee,
+          miscTotal,
+          totalExpense,
+          netIncome,
+          netPerOrder,
+          keepPct
+        };
+      }
+
+      function renderChart(totals) {
+        const ctx = document.getElementById('breakdown-chart');
+        if (!ctx || typeof Chart === 'undefined') return;
+
+        const positiveNet = Math.max(0, totals.netIncome);
+        const hasAnyData = positiveNet > 0 || totals.fuelCost > 0 || totals.weekendFee > 0 || totals.miscTotal > 0;
+
+        const dataValues = hasAnyData
+          ? [positiveNet, totals.fuelCost, totals.weekendFee, totals.miscTotal]
+          : [1, 0, 0, 0];
+        const bgColors = hasAnyData
+          ? ['#10b981', '#f59e0b', '#8b5cf6', '#f43f5e']
+          : ['#e2e8f0', '#f59e0b', '#8b5cf6', '#f43f5e'];
+        const labels = hasAnyData
+          ? ['Thực nhận', 'Tiền xăng', 'Đóng đài', 'Chi phí lặt vặt']
+          : ['Chưa có dữ liệu', 'Tiền xăng', 'Đóng đài', 'Chi phí lặt vặt'];
+
+        if (chartInstance) {
+          chartInstance.data.labels = labels;
+          chartInstance.data.datasets[0].data = dataValues;
+          chartInstance.data.datasets[0].backgroundColor = bgColors;
+          chartInstance.update();
+          return;
+        }
+
+        chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: labels,
+            datasets: [{
+              data: dataValues,
+              backgroundColor: bgColors,
+              borderWidth: 2,
+              borderColor: '#ffffff',
+              hoverOffset: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: {
+                  usePointStyle: true,
+                  padding: 14,
+                  font: { size: 12, weight: '600' }
+                }
+              },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    if (!hasAnyData) return ' Chưa có dữ liệu';
+                    return ' ' + context.label + ': ' + formatVND(context.raw);
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderOrderGroupsList() {
+        const totalOrders = state.orderGroups.reduce((sum, g) => sum + Math.floor(safeNum(g.count)), 0);
+        elOrderGroupsCountBadge.textContent = `${totalOrders} đơn`;
+
+        if (state.orderGroups.length === 0) {
+          elOrderGroupsList.innerHTML = `
+            <li class="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Chọn giá đơn rồi bấm <strong>Thêm</strong> hoặc <strong>+1 đơn</strong> để cộng vào hôm nay
+            </li>
+          `;
+          return;
+        }
+
+        elOrderGroupsList.innerHTML = state.orderGroups.map(g => {
+          const lineTotal = safeNum(g.rate) * Math.floor(safeNum(g.count));
+          return `
+            <li class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-200/70 text-sm">
+              <div class="min-w-0">
+                <p class="font-bold text-slate-900">${formatVND(g.rate)} <span class="text-xs font-medium text-slate-500">/ đơn</span></p>
+                <p class="text-xs font-semibold text-emerald-700">= ${formatVND(lineTotal)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-grp-dec="${g.id}" aria-label="Giảm 1 đơn" class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700 flex items-center justify-center transition">−</button>
+                <span class="min-w-[2rem] text-center font-extrabold text-slate-900">${g.count}</span>
+                <button type="button" data-grp-inc="${g.id}" aria-label="Tăng 1 đơn" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 font-bold text-white flex items-center justify-center transition">+</button>
+                <button type="button" data-grp-del="${g.id}" aria-label="Xóa nhóm đơn" class="text-slate-400 hover:text-rose-600 p-1 rounded-md transition ml-1">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </li>
+          `;
+        }).join('');
+      }
+
+      function renderExtrasList() {
+        if (state.extras.length === 0) {
+          elExtraList.innerHTML = '';
+          return;
+        }
+        elExtraList.innerHTML = state.extras.map(item => `
+          <li class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50/60 border border-emerald-100 text-sm">
+            <span class="font-medium text-slate-700 truncate">${escapeHTML(item.name)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-emerald-700">+${formatVND(item.amount)}</span>
+              <button type="button" data-del-extra="${item.id}" aria-label="Xóa khoản thưởng" class="text-slate-400 hover:text-rose-600 p-1 rounded-md transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </li>
+        `).join('');
+      }
+
+      function renderMiscList() {
+        if (state.miscExpenses.length === 0) {
+          elMiscList.innerHTML = `
+            <li class="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Chưa có khoản chi lặt vặt nào
+            </li>
+          `;
+          return;
+        }
+        elMiscList.innerHTML = state.miscExpenses.map(item => `
+          <li class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
+            <span class="font-medium text-slate-800 truncate">${escapeHTML(item.name)}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-rose-600">−${formatVND(item.amount)}</span>
+              <button type="button" data-del-misc="${item.id}" aria-label="Xóa khoản chi" class="text-slate-400 hover:text-rose-600 p-1 rounded-md transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </li>
+        `).join('');
+      }
+
+      function renderHistory() {
+        if (history.length === 0) {
+          elHistorySummaryLine.textContent = 'Chưa có ngày nào được lưu';
+          elBtnClearHistory.classList.add('hidden');
+          elHistoryList.innerHTML = `
+            <li class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Bấm <strong>Lưu chốt ngày</strong> ở trên để ghi lại doanh thu cuối ngày.
+            </li>
+          `;
+          return;
+        }
+
+        const totalSavedNet = history.reduce((s, h) => s + (Number(h.netIncome) || 0), 0);
+        const totalSavedOrders = history.reduce((s, h) => s + (Number(h.orders) || 0), 0);
+        elHistorySummaryLine.textContent = `${history.length} ngày • ${totalSavedOrders} đơn • Tổng ${formatVND(totalSavedNet)}`;
+        elBtnClearHistory.classList.remove('hidden');
+
+        elHistoryList.innerHTML = history.map(entry => {
+          const isNeg = entry.netIncome < 0;
+          return `
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-800">${escapeHTML(formatDateVN(entry.date))}</span>
+                  <span class="text-xs text-slate-500">• ${entry.orders} đơn</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5 truncate">
+                  Thu ${formatVND(entry.grossIncome)} | Xăng ${formatVND(entry.fuelCost)}${entry.weekendFee > 0 ? ' | Đài ' + formatVND(entry.weekendFee) : ''} | Khác ${formatVND(entry.miscTotal)}
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-sm font-extrabold ${isNeg ? 'text-rose-600' : 'text-emerald-600'}">
+                  ${formatVND(entry.netIncome)}
+                </span>
+                <button type="button" data-del-history="${entry.id}" aria-label="Xóa lịch sử ngày" class="text-slate-400 hover:text-rose-600 p-1 rounded-md transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </li>
+          `;
+        }).join('');
+      }
+
+      function render() {
+        const totals = computeTotals();
+
+        // Sync inputs only when not actively focused to avoid cursor jumps
+        if (document.activeElement !== elDate) elDate.value = state.date;
+        if (document.activeElement !== elRate) elRate.value = state.ratePerOrder;
+        if (document.activeElement !== elOrderCount) elOrderCount.value = state.orderCount;
+        if (document.activeElement !== elFuelDirectInput) elFuelDirectInput.value = state.fuelDirect;
+        if (document.activeElement !== elFuelKm) elFuelKm.value = state.fuelKm;
+        if (document.activeElement !== elFuelEfficiency) elFuelEfficiency.value = state.fuelEfficiency;
+        if (document.activeElement !== elFuelPrice) elFuelPrice.value = state.fuelPrice;
+        if (document.activeElement !== elWeekendFeeInput) elWeekendFeeInput.value = state.weekendFeeAmount;
+
+        // Weekend fee toggle switch
+        elBtnToggleWeekendFee.setAttribute('aria-checked', state.weekendFeeEnabled ? 'true' : 'false');
+        if (state.weekendFeeEnabled) {
+          elBtnToggleWeekendFee.classList.remove('bg-slate-300');
+          elBtnToggleWeekendFee.classList.add('bg-violet-600');
+          elWeekendFeeKnob.classList.remove('translate-x-0');
+          elWeekendFeeKnob.classList.add('translate-x-5');
+        } else {
+          elBtnToggleWeekendFee.classList.remove('bg-violet-600');
+          elBtnToggleWeekendFee.classList.add('bg-slate-300');
+          elWeekendFeeKnob.classList.remove('translate-x-5');
+          elWeekendFeeKnob.classList.add('translate-x-0');
+        }
+
+        // Fuel tabs visibility
+        if (state.fuelMode === 'km') {
+          elTabFuelKm.className = 'py-2 rounded-lg text-xs sm:text-sm font-semibold transition tab-active';
+          elTabFuelDirect.className = 'py-2 rounded-lg text-xs sm:text-sm font-semibold transition tab-inactive';
+          elFuelKmPanel.classList.remove('hidden');
+          elFuelDirectPanel.classList.add('hidden');
+        } else {
+          elTabFuelDirect.className = 'py-2 rounded-lg text-xs sm:text-sm font-semibold transition tab-active';
+          elTabFuelKm.className = 'py-2 rounded-lg text-xs sm:text-sm font-semibold transition tab-inactive';
+          elFuelDirectPanel.classList.remove('hidden');
+          elFuelKmPanel.classList.add('hidden');
+        }
+
+        // Hero summary
+        elNetDisplay.textContent = formatVND(totals.netIncome);
+        elNetDisplay.className = `text-3xl sm:text-4xl font-extrabold tracking-tight ${totals.netIncome < 0 ? 'text-rose-300' : 'text-white'}`;
+
+        if (totals.orders > 0) {
+          const tiers = state.orderGroups.length;
+          const tierText = tiers === 1
+            ? `${totals.orders} đơn × ${formatVND(state.orderGroups[0].rate)}`
+            : `${totals.orders} đơn (${tiers} mức giá)`;
+          elNetHint.textContent = `${tierText}${totals.extraIncome > 0 ? ' + ' + formatVND(totals.extraIncome) + ' thưởng/tip' : ''}`;
+        } else if (totals.extraIncome > 0) {
+          elNetHint.textContent = `0 đơn + ${formatVND(totals.extraIncome)} thưởng/tip`;
+        } else {
+          elNetHint.textContent = 'Chọn giá đơn và bấm Thêm để bắt đầu tính';
+        }
+
+        elGrossDisplay.textContent = formatVND(totals.grossIncome);
+        elFuelTotalDisplay.textContent = formatVND(totals.fuelCost);
+        elWeekendFeeDisplay.textContent = formatVND(totals.weekendFee);
+        elMiscTotalDisplay.textContent = formatVND(totals.miscTotal);
+
+        // Card badges
+        elOrderSubtotalBadge.textContent = '+' + formatVND(totals.grossIncome);
+        elExtraTotal.textContent = '+' + formatVND(totals.extraIncome);
+        elFuelCardBadge.textContent = '−' + formatVND(totals.fuelCost);
+        elWeekendFeeBadge.textContent = '−' + formatVND(totals.weekendFee);
+        elMiscCardBadge.textContent = '−' + formatVND(totals.miscTotal);
+
+        elFuelKmSummary.innerHTML = `
+          <span>Ước tính tiêu hao: <strong>${totals.liters.toFixed(2)} lít</strong></span>
+          <span class="font-bold">≈ ${formatVND(totals.fuelCost)}</span>
+        `;
+
+        // Stats
+        elStatNetPerOrder.textContent = totals.orders > 0 ? formatVND(totals.netPerOrder) : '0 đ';
+        elStatTotalExpense.textContent = formatVND(totals.totalExpense);
+
+        if (totals.grossIncome > 0) {
+          elMarginBadge.textContent = `Giữ lại ${totals.keepPct}%`;
+          elMarginBadge.className = `text-xs font-bold px-2.5 py-1 rounded-full ${
+            totals.keepPct >= 70 ? 'bg-emerald-50 text-emerald-700' :
+            totals.keepPct >= 40 ? 'bg-amber-50 text-amber-700' :
+            'bg-rose-50 text-rose-700'
+          }`;
+        } else {
+          elMarginBadge.textContent = 'Chưa có thu';
+          elMarginBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+        }
+
+        renderOrderGroupsList();
+        renderExtrasList();
+        renderMiscList();
+        renderHistory();
+        renderChart(totals);
+
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+        }
+        saveToStorage(STORAGE_KEY_STATE, state);
+      }
+
+      // Event Listeners
+      elDate.addEventListener('change', (e) => {
+        state.date = e.target.value || getTodayISO();
+        render();
+      });
+
+      elRate.addEventListener('input', (e) => {
+        state.ratePerOrder = safeNum(e.target.value);
+        render();
+      });
+
+      document.querySelectorAll('.rate-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ratePerOrder = safeNum(btn.getAttribute('data-rate'));
+          elRate.value = state.ratePerOrder;
+          render();
+        });
+      });
+
+      function addOrdersAtRate(rateVal, countVal) {
+        const rate = safeNum(rateVal);
+        const count = Math.floor(safeNum(countVal));
+        if (rate <= 0 || count <= 0) {
+          showToast('Vui lòng nhập giá đơn và số đơn lớn hơn 0');
+          return;
+        }
+        const existing = state.orderGroups.find(g => safeNum(g.rate) === rate);
+        if (existing) {
+          existing.count = Math.floor(safeNum(existing.count)) + count;
+        } else {
+          state.orderGroups.push({
+            id: 'grp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            rate,
+            count
+          });
+        }
+        render();
+        showToast(`Đã thêm ${count} đơn × ${formatVND(rate)}`);
+      }
+
+      elOrderCount.addEventListener('input', (e) => {
+        state.orderCount = Math.max(1, Math.floor(safeNum(e.target.value)) || 1);
+      });
+
+      document.getElementById('btn-inc-order').addEventListener('click', () => {
+        state.orderCount = Math.max(1, Math.floor(safeNum(state.orderCount))) + 1;
+        elOrderCount.value = state.orderCount;
+      });
+
+      document.getElementById('btn-dec-order').addEventListener('click', () => {
+        state.orderCount = Math.max(1, Math.floor(safeNum(state.orderCount)) - 1);
+        elOrderCount.value = state.orderCount;
+      });
+
+      document.getElementById('btn-add-order-group').addEventListener('click', () => {
+        addOrdersAtRate(state.ratePerOrder, state.orderCount);
+        state.orderCount = 1;
+        elOrderCount.value = 1;
+      });
+
+      document.querySelectorAll('.quick-order-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const add = safeNum(btn.getAttribute('data-add-order'));
+          addOrdersAtRate(state.ratePerOrder, add);
+        });
+      });
+
+      document.getElementById('btn-zero-order').addEventListener('click', () => {
+        state.orderGroups = [];
+        state.orderCount = 1;
+        elOrderCount.value = 1;
+        render();
+        showToast('Đã xóa toàn bộ đơn trong ngày');
+      });
+
+      elOrderGroupsList.addEventListener('click', (e) => {
+        const incBtn = e.target.closest('[data-grp-inc]');
+        if (incBtn) {
+          const grp = state.orderGroups.find(g => g.id === incBtn.getAttribute('data-grp-inc'));
+          if (grp) {
+            grp.count = Math.floor(safeNum(grp.count)) + 1;
+            render();
+          }
+          return;
+        }
+        const decBtn = e.target.closest('[data-grp-dec]');
+        if (decBtn) {
+          const id = decBtn.getAttribute('data-grp-dec');
+          const grp = state.orderGroups.find(g => g.id === id);
+          if (grp) {
+            if (grp.count <= 1) {
+              state.orderGroups = state.orderGroups.filter(g => g.id !== id);
+            } else {
+              grp.count = Math.floor(safeNum(grp.count)) - 1;
+            }
+            render();
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-grp-del]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-grp-del');
+          state.orderGroups = state.orderGroups.filter(g => g.id !== id);
+          render();
+        }
+      });
+
+      // Extras
+      document.querySelectorAll('.quick-extra-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [name, amountStr] = btn.getAttribute('data-quick-extra').split('|');
+          state.extras.push({
+            id: 'ex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name,
+            amount: safeNum(amountStr)
+          });
+          render();
+          showToast(`Đã cộng ${name} (${formatVND(amountStr)})`);
+        });
+      });
+
+      elExtraList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-extra]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-del-extra');
+        state.extras = state.extras.filter(item => item.id !== id);
+        render();
+      });
+
+      // Fuel
+      elTabFuelDirect.addEventListener('click', () => {
+        state.fuelMode = 'direct';
+        render();
+      });
+
+      elTabFuelKm.addEventListener('click', () => {
+        state.fuelMode = 'km';
+        render();
+      });
+
+      document.querySelectorAll('.fuel-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fuelMode = 'direct';
+          state.fuelDirect = safeNum(btn.getAttribute('data-fuel-direct'));
+          elFuelDirectInput.value = state.fuelDirect;
+          render();
+        });
+      });
+
+      elFuelDirectInput.addEventListener('input', (e) => {
+        state.fuelDirect = safeNum(e.target.value);
+        render();
+      });
+
+      elFuelKm.addEventListener('input', (e) => {
+        state.fuelKm = safeNum(e.target.value);
+        render();
+      });
+
+      elFuelEfficiency.addEventListener('input', (e) => {
+        state.fuelEfficiency = Math.max(1, safeNum(e.target.value));
+        render();
+      });
+
+      elFuelPrice.addEventListener('input', (e) => {
+        state.fuelPrice = safeNum(e.target.value);
+        render();
+      });
+
+      // Weekend station fee (Đóng đài cuối tuần)
+      elBtnToggleWeekendFee.addEventListener('click', () => {
+        state.weekendFeeEnabled = !state.weekendFeeEnabled;
+        render();
+        showToast(state.weekendFeeEnabled ? 'Đã bật trừ phí đóng đài cuối tuần' : 'Đã tắt trừ phí đóng đài');
+      });
+
+      document.querySelectorAll('.weekend-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.weekendFeeAmount = safeNum(btn.getAttribute('data-weekend-fee'));
+          state.weekendFeeEnabled = true;
+          elWeekendFeeInput.value = state.weekendFeeAmount;
+          render();
+          showToast(`Đã áp dụng đóng đài ${formatVND(state.weekendFeeAmount)}`);
+        });
+      });
+
+      elWeekendFeeInput.addEventListener('input', (e) => {
+        state.weekendFeeAmount = safeNum(e.target.value);
+        if (state.weekendFeeAmount > 0 && !state.weekendFeeEnabled) {
+          state.weekendFeeEnabled = true;
+        }
+        render();
+      });
+
+      // Misc expenses
+      document.querySelectorAll('.quick-misc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [name, amountStr] = btn.getAttribute('data-quick-misc').split('|');
+          state.miscExpenses.push({
+            id: 'ms-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name,
+            amount: safeNum(amountStr)
+          });
+          render();
+          showToast(`Đã trừ ${name} (${formatVND(amountStr)})`);
+        });
+      });
+
+      elMiscForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amount = safeNum(elMiscAmount.value);
+        if (amount <= 0) {
+          showToast('Vui lòng nhập số tiền chi lớn hơn 0');
+          return;
+        }
+        const name = elMiscName.value.trim() || 'Chi phí lặt vặt';
+        state.miscExpenses.push({
+          id: 'ms-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name,
+          amount
+        });
+        elMiscName.value = '';
+        elMiscAmount.value = '';
+        render();
+      });
+
+      elMiscList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-misc]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-del-misc');
+        state.miscExpenses = state.miscExpenses.filter(item => item.id !== id);
+        render();
+      });
+
+      // Save day to history
+      document.getElementById('btn-save-day').addEventListener('click', () => {
+        const totals = computeTotals();
+        const entry = {
+          id: 'day-' + Date.now(),
+          date: state.date || getTodayISO(),
+          orders: totals.orders,
+          grossIncome: totals.grossIncome,
+          fuelCost: totals.fuelCost,
+          weekendFee: totals.weekendFee,
+          miscTotal: totals.miscTotal,
+          netIncome: totals.netIncome
+        };
+        // Replace existing entry for the same date or prepend
+        const existingIdx = history.findIndex(h => h.date === entry.date);
+        if (existingIdx >= 0) {
+          history[existingIdx] = entry;
+          showToast(`Đã cập nhật chốt ngày ${formatDateVN(entry.date)}`);
+        } else {
+          history.unshift(entry);
+          showToast(`Đã lưu chốt ngày ${formatDateVN(entry.date)}`);
+        }
+        saveToStorage(STORAGE_KEY_HISTORY, history);
+        render();
+      });
+
+      elHistoryList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-history]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-del-history');
+        history = history.filter(h => h.id !== id);
+        saveToStorage(STORAGE_KEY_HISTORY, history);
+        render();
+        showToast('Đã xóa bản ghi');
+      });
+
+      elBtnClearHistory.addEventListener('click', () => {
+        history = [];
+        saveToStorage(STORAGE_KEY_HISTORY, history);
+        render();
+        showToast('Đã xóa toàn bộ lịch sử');
+      });
+
+      // Copy summary
+      document.getElementById('btn-copy-summary').addEventListener('click', () => {
+        const totals = computeTotals();
+        const lines = [`CHỐT TIỀN NGÀY ${formatDateVN(state.date)}`];
+        if (state.orderGroups.length > 0) {
+          state.orderGroups.forEach(g => {
+            lines.push(`- ${g.count} đơn × ${formatVND(g.rate)} = ${formatVND(safeNum(g.rate) * safeNum(g.count))}`);
+          });
+        } else {
+          lines.push(`- Số đơn: 0 đơn`);
+        }
+        if (totals.extraIncome > 0) {
+          lines.push(`- Thưởng / Tip: +${formatVND(totals.extraIncome)}`);
+        }
+        lines.push(`- Tổng thu: ${formatVND(totals.grossIncome)}`);
+        lines.push(`- Tiền xăng: -${formatVND(totals.fuelCost)}`);
+        if (totals.weekendFee > 0) {
+          lines.push(`- Đóng đài cuối tuần: -${formatVND(totals.weekendFee)}`);
+        }
+        lines.push(`- Lặt vặt: -${formatVND(totals.miscTotal)}`);
+        lines.push(`=> THỰC NHẬN: ${formatVND(totals.netIncome)}`);
+        const text = lines.join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast('Đã sao chép bảng chốt ngày'))
+            .catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Đã sao chép bảng chốt ngày');
+        } catch (_) {
+          showToast('Không thể sao chép tự động');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Reset Modal
+      document.getElementById('btn-open-reset').addEventListener('click', () => {
+        elResetModal.classList.remove('hidden');
+        elResetModal.classList.add('flex');
+      });
+
+      function closeResetModal() {
+        elResetModal.classList.add('hidden');
+        elResetModal.classList.remove('flex');
+      }
+
+      document.getElementById('btn-cancel-reset').addEventListener('click', closeResetModal);
+      elResetModal.addEventListener('click', (e) => {
+        if (e.target === elResetModal) closeResetModal();
+      });
+
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        state = {
+          date: getTodayISO(),
+          ratePerOrder: state.ratePerOrder,
+          orderCount: 1,
+          orderGroups: [],
+          extras: [],
+          fuelMode: state.fuelMode,
+          fuelDirect: 0,
+          fuelKm: 0,
+          fuelEfficiency: state.fuelEfficiency,
+          fuelPrice: state.fuelPrice,
+          weekendFeeEnabled: false,
+          weekendFeeAmount: state.weekendFeeAmount,
+          miscExpenses: []
+        };
+        closeResetModal();
+        render();
+        showToast('Đã đặt lại dữ liệu về 0');
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
